@@ -1,0 +1,301 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KhataSplit — Expense, Udhaar & Bill Splitter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon">₹</span>
+        <div>
+          <h1>KhataSplit</h1>
+          <p class="subtitle">Expense, Udhaar & Bill Splitter</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="tab-btn active" data-tab="expenses">Expenses</button>
+        <button class="tab-btn" data-tab="udhaar">Udhaar</button>
+        <button class="tab-btn" data-tab="splitter">Bill Splitter</button>
+      </nav>
+
+      <button id="themeToggle" class="theme-btn" aria-label="Toggle Dark Mode" title="Toggle Theme">
+        <span id="themeIcon">🌙</span>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="filter-bar card" id="dateFilterSection">
+      <div class="filter-pills">
+        <button class="filter-btn active" data-range="all">All Time</button>
+        <button class="filter-btn" data-range="daily">Daily</button>
+        <button class="filter-btn" data-range="weekly">Weekly</button>
+        <button class="filter-btn" data-range="monthly">Monthly</button>
+        <button class="filter-btn" data-range="yearly">Yearly</button>
+        <button class="filter-btn" data-range="custom">Custom</button>
+      </div>
+      <div class="custom-dates hidden" id="customDateInputs">
+        <input type="date" id="startDate" aria-label="Start Date" />
+        <span>to</span>
+        <input type="date" id="endDate" aria-label="End Date" />
+        <button id="applyCustomDate" class="btn btn-sm btn-primary">Apply</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card card">
+        <span class="kpi-label">Total Expenses</span>
+        <h2 class="kpi-value text-danger" id="kpiExpense">₹0.00</h2>
+        <span class="kpi-sub" id="kpiExpenseCount">0 transactions</span>
+      </div>
+      <div class="kpi-card card">
+        <span class="kpi-label">Udhaar Lena Hai (To Receive)</span>
+        <h2 class="kpi-value text-success" id="kpiReceive">₹0.00</h2>
+        <span class="kpi-sub">Pending receivables</span>
+      </div>
+      <div class="kpi-card card">
+        <span class="kpi-label">Udhaar Dena Hai (To Pay)</span>
+        <h2 class="kpi-value text-warning" id="kpiPay">₹0.00</h2>
+        <span class="kpi-sub">Pending payables</span>
+      </div>
+      <div class="kpi-card card">
+        <span class="kpi-label">Net Udhaar Balance</span>
+        <h2 class="kpi-value" id="kpiNet">₹0.00</h2>
+        <span class="kpi-sub">Lena − Dena</span>
+      </div>
+    </section>
+
+    <!-- TAB 1: EXPENSES -->
+    <section id="tab-expenses" class="tab-panel active">
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <h3>Expenses by Category</h3>
+          <div class="chart-wrap">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+        <div class="card chart-card">
+          <h3>Expense vs Pending Udhaar</h3>
+          <div class="chart-wrap">
+            <canvas id="overviewChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="card form-card">
+          <h3>Add New Expense</h3>
+          <form id="expenseForm" class="stack-form">
+            <div class="form-group">
+              <label for="expTitle">Title</label>
+              <input type="text" id="expTitle" placeholder="e.g., Groceries, Fuel, Rent" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="expAmount">Amount (₹)</label>
+                <input type="number" id="expAmount" step="0.01" min="0.01" placeholder="0.00" required />
+              </div>
+              <div class="form-group">
+                <label for="expDate">Date</label>
+                <input type="date" id="expDate" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="expCategory">Category</label>
+              <select id="expCategory" required>
+                <option value="Food & Dining">Food & Dining</option>
+                <option value="Groceries">Groceries</option>
+                <option value="Travel & Fuel">Travel & Fuel</option>
+                <option value="Bills & Utilities">Bills & Utilities</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Health">Health</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="expNote">Note (Optional)</label>
+              <input type="text" id="expNote" placeholder="UPI, Cash, Card..." />
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Add Expense</button>
+          </form>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-header-row">
+            <h3>Expense History</h3>
+            <input type="search" id="expenseSearch" class="search-input" placeholder="Search expenses..." />
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="expenseTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: UDHAAR -->
+    <section id="tab-udhaar" class="tab-panel">
+      <div class="split-layout">
+        <div class="card form-card">
+          <h3>Add Udhaar Entry</h3>
+          <form id="udhaarForm" class="stack-form">
+            <div class="form-group">
+              <label for="udhaarPerson">Person Name</label>
+              <input type="text" id="udhaarPerson" placeholder="e.g., Rahul Sharma" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="udhaarType">Type</label>
+                <select id="udhaarType" required>
+                  <option value="receive">Lena Hai (They Owe Me)</option>
+                  <option value="pay">Dena Hai (I Owe Them)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="udhaarAmount">Amount (₹)</label>
+                <input type="number" id="udhaarAmount" step="0.01" min="0.01" placeholder="0.00" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="udhaarDate">Date</label>
+                <input type="date" id="udhaarDate" required />
+              </div>
+              <div class="form-group">
+                <label for="udhaarNote">Reason / Note</label>
+                <input type="text" id="udhaarNote" placeholder="e.g., Movie tickets" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Save Udhaar</button>
+          </form>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-header-row">
+            <h3>Udhaar Ledger</h3>
+            <select id="udhaarFilterStatus" class="search-input">
+              <option value="all">All Status</option>
+              <option value="pending">Pending Only</option>
+              <option value="settled">Settled Only</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Person</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="udhaarTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BILL SPLITTER -->
+    <section id="tab-splitter" class="tab-panel">
+      <div class="split-layout">
+        <div class="card form-card">
+          <h3>Split a Bill</h3>
+          <div class="stack-form">
+            <div class="form-group">
+              <label for="billTitle">Bill Title</label>
+              <input type="text" id="billTitle" placeholder="e.g., Dinner at Dhaba, Goa Trip" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="billTotal">Total Bill (₹)</label>
+                <input type="number" id="billTotal" step="0.01" min="0.01" placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label for="billDate">Date</label>
+                <input type="date" id="billDate" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Participants</label>
+              <div class="inline-add">
+                <input type="text" id="participantNameInput" placeholder="Add friend name..." />
+                <button type="button" id="addParticipantBtn" class="btn btn-secondary">Add</button>
+              </div>
+              <div id="participantsList" class="chips-wrap"></div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="billPaidBy">Paid By</label>
+                <select id="billPaidBy"></select>
+              </div>
+              <div class="form-group">
+                <label for="splitMethod">Split Method</label>
+                <select id="splitMethod">
+                  <option value="equal">Equal Split</option>
+                  <option value="custom">Custom Amounts</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="customSplitContainer" class="custom-split-box hidden"></div>
+
+            <div class="split-preview" id="splitPreview">
+              <p class="muted">Enter total bill and participants to see split breakdown.</p>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="syncToUdhaar" checked />
+              <span>Auto-add owed shares to Udhaar Tracker</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="syncMyExpense" checked />
+              <span>Log "You" share as an Expense</span>
+            </label>
+
+            <div class="btn-group">
+              <button type="button" id="saveSplitBtn" class="btn btn-primary btn-full">Save Split</button>
+              <button type="button" id="downloadSplitPdfBtn" class="btn btn-secondary">PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-header-row">
+            <h3>Saved Bill Splits</h3>
+          </div>
+          <div id="splitHistoryList" class="split-history-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
